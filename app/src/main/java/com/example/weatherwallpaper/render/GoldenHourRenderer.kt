@@ -12,19 +12,19 @@ import kotlin.math.max
 class GoldenHourRenderer(context: Context) : BaseRenderer(context) {
 
     private val skyPaint = Paint()
-    private val sunPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFD38A")
+    private val sunCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#FFE6A0")
     }
     private val sunGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFE6C7")
-        alpha = 150
-    }
+    private val sunHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     private var cloudCount = 2
     private var cloudYs = FloatArray(0)
     private var cloudScales = FloatArray(0)
     private var cloudOffsets = FloatArray(0)
+    private var cloudRadii = FloatArray(0)
+    private var cloudShaders = Array<Shader?>(0) { null }
 
     private var sunCx = 0f
     private var sunCy = 0f
@@ -38,8 +38,12 @@ class GoldenHourRenderer(context: Context) : BaseRenderer(context) {
         val (top, bottom) = pickGradient()
         skyPaint.shader = LinearGradient(
             0f, 0f, 0f, h.toFloat(),
-            Color.parseColor(top),
-            Color.parseColor(bottom),
+            intArrayOf(
+                Color.parseColor(top),
+                Color.parseColor(bottom),
+                Color.parseColor("#3A1C5A")
+            ),
+            floatArrayOf(0f, 0.65f, 1f),
             Shader.TileMode.CLAMP
         )
 
@@ -48,13 +52,23 @@ class GoldenHourRenderer(context: Context) : BaseRenderer(context) {
         sunCy = h * 0.72f
 
         sunGlowPaint.shader = RadialGradient(
-            sunCx, sunCy, sunRadius * 3.2f,
+            sunCx, sunCy, sunRadius * 3.8f,
             intArrayOf(
-                Color.argb(240, 255, 190, 110),
-                Color.argb(120, 255, 140, 80),
-                Color.argb(0, 255, 140, 80)
+                Color.argb(255, 255, 235, 170),
+                Color.argb(200, 255, 170, 90),
+                Color.argb(100, 255, 110, 70),
+                Color.argb(0, 160, 60, 120)
             ),
-            floatArrayOf(0.0f, 0.45f, 1.0f),
+            floatArrayOf(0.0f, 0.22f, 0.5f, 1.0f),
+            Shader.TileMode.CLAMP
+        )
+        sunHaloPaint.shader = RadialGradient(
+            sunCx, sunCy, sunRadius * 1.6f,
+            intArrayOf(
+                Color.argb(220, 255, 245, 220),
+                Color.argb(0, 255, 245, 220)
+            ),
+            floatArrayOf(0.0f, 1.0f),
             Shader.TileMode.CLAMP
         )
 
@@ -62,6 +76,8 @@ class GoldenHourRenderer(context: Context) : BaseRenderer(context) {
         cloudYs = FloatArray(cloudCount)
         cloudScales = FloatArray(cloudCount)
         cloudOffsets = FloatArray(cloudCount)
+        cloudRadii = FloatArray(cloudCount)
+        cloudShaders = Array(cloudCount) { null }
         val baseYs = floatArrayOf(0.42f, 0.52f, 0.36f)
         val baseScales = floatArrayOf(1.0f, 0.8f, 0.9f)
         val baseXs = floatArrayOf(0.18f, 0.62f, 0.42f)
@@ -70,6 +86,15 @@ class GoldenHourRenderer(context: Context) : BaseRenderer(context) {
             cloudYs[i] = baseYs[idx]
             cloudScales[i] = baseScales[idx]
             cloudOffsets[i] = baseXs[idx] * w
+            val r = max(40f, width * 0.075f) * cloudScales[i]
+            cloudRadii[i] = r
+            val cy = cloudYs[i] * h
+            cloudShaders[i] = LinearGradient(
+                0f, cy - r, 0f, cy + r,
+                intArrayOf(Color.argb(190, 255, 220, 190), Color.argb(150, 255, 160, 130)),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
     }
 
@@ -89,34 +114,28 @@ class GoldenHourRenderer(context: Context) : BaseRenderer(context) {
         if (width <= 0 || height <= 0) return
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), skyPaint)
 
-        canvas.drawCircle(sunCx, sunCy, sunRadius * 3.2f, sunGlowPaint)
-        canvas.drawCircle(sunCx, sunCy, sunRadius, sunPaint)
+        canvas.drawCircle(sunCx, sunCy, sunRadius * 3.8f, sunGlowPaint)
+        canvas.drawCircle(sunCx, sunCy, sunRadius * 1.6f, sunHaloPaint)
+        canvas.drawCircle(sunCx, sunCy, sunRadius, sunCorePaint)
 
         for (i in 0 until cloudCount) {
-            drawCloud(canvas, cloudOffsets[i], cloudYs[i] * height, cloudScales[i])
+            cloudPaint.shader = cloudShaders[i]
+            CloudShape.drawFluffyCloud(canvas, cloudOffsets[i], cloudYs[i] * height, cloudRadii[i], cloudPaint)
         }
-    }
-
-    private fun drawCloud(canvas: Canvas, cx: Float, cy: Float, scale: Float) {
-        val r = max(40f, width * 0.07f) * scale
-        canvas.drawCircle(cx, cy, r, cloudPaint)
-        canvas.drawCircle(cx + r * 0.8f, cy + r * 0.15f, r * 0.85f, cloudPaint)
-        canvas.drawCircle(cx - r * 0.8f, cy + r * 0.2f, r * 0.75f, cloudPaint)
-        canvas.drawCircle(cx + r * 0.2f, cy - r * 0.25f, r * 0.65f, cloudPaint)
     }
 
     private fun pickGradient(): Pair<String, String> {
         val repo = com.example.weatherwallpaper.data.WeatherRepository
-        val weather = context?.let { repo.loadWeather(it) } ?: return "#F9A26C" to "#FFDDA8"
+        val weather = context?.let { repo.loadWeather(it) } ?: return "#FF8A3D" to "#D94F7A"
         val nowSec = System.currentTimeMillis() / 1000L
         val sunrise = normalizeEpochSeconds(weather.sunriseEpoch)
         val sunset = normalizeEpochSeconds(weather.sunsetEpoch)
         val sunriseDist = if (sunrise > 0) kotlin.math.abs(nowSec - sunrise) else Long.MAX_VALUE
         val sunsetDist = if (sunset > 0) kotlin.math.abs(nowSec - sunset) else Long.MAX_VALUE
         return if (sunriseDist <= sunsetDist) {
-            "#F9A26C" to "#FFDDA8"
+            "#FFB35C" to "#D65A9A" // sunrise: warm orange to magenta/purple
         } else {
-            "#E86A5A" to "#F5B971"
+            "#FF6A3D" to "#7A2E8E" // sunset: deep orange to purple
         }
     }
 

@@ -12,8 +12,7 @@ class CloudyRenderer(private val isDay: Boolean, context: Context) : BaseRendere
 
     private val skyPaint = Paint()
     private val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (isDay) Color.WHITE else Color.parseColor("#A8B6C8")
-        alpha = 90
+        style = Paint.Style.FILL
     }
 
     private var cloudCount = 5
@@ -21,6 +20,8 @@ class CloudyRenderer(private val isDay: Boolean, context: Context) : BaseRendere
     private var cloudScales = FloatArray(0)
     private var cloudOffsets = FloatArray(0)
     private var cloudSpeeds = FloatArray(0)
+    private var cloudRadii = FloatArray(0)
+    private var cloudShaders = Array<Shader?>(0) { null }
 
     override fun onSizeChanged(w: Int, h: Int) {
         width = w
@@ -36,6 +37,8 @@ class CloudyRenderer(private val isDay: Boolean, context: Context) : BaseRendere
         cloudScales = FloatArray(cloudCount)
         cloudOffsets = FloatArray(cloudCount)
         cloudSpeeds = FloatArray(cloudCount)
+        cloudRadii = FloatArray(cloudCount)
+        cloudShaders = Array(cloudCount) { null }
 
         val baseXs = floatArrayOf(0.05f, 0.28f, 0.52f, 0.74f, 0.92f, 0.15f, 0.63f, 0.85f)
         val baseYs = floatArrayOf(0.20f, 0.32f, 0.18f, 0.36f, 0.24f, 0.42f, 0.28f, 0.14f)
@@ -47,6 +50,17 @@ class CloudyRenderer(private val isDay: Boolean, context: Context) : BaseRendere
             cloudYs[i] = baseYs[idx]
             cloudScales[i] = baseScales[idx]
             cloudSpeeds[i] = baseSpeeds[idx]
+            val r = max(45f, width * 0.08f) * cloudScales[i]
+            cloudRadii[i] = r
+            val cy = cloudYs[i] * h
+            val topColor = if (isDay) Color.argb(210, 255, 255, 255) else Color.argb(190, 168, 182, 200)
+            val bottomColor = if (isDay) Color.argb(180, 210, 220, 230) else Color.argb(170, 120, 135, 155)
+            cloudShaders[i] = LinearGradient(
+                0f, cy - r, 0f, cy + r,
+                intArrayOf(topColor, bottomColor),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
     }
 
@@ -65,16 +79,8 @@ class CloudyRenderer(private val isDay: Boolean, context: Context) : BaseRendere
         if (width <= 0 || height <= 0) return
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), skyPaint)
         for (i in 0 until cloudCount) {
-            drawCloud(canvas, cloudOffsets[i], cloudYs[i] * height, cloudScales[i])
+            cloudPaint.shader = cloudShaders[i]
+            CloudShape.drawFluffyCloud(canvas, cloudOffsets[i], cloudYs[i] * height, cloudRadii[i], cloudPaint)
         }
-    }
-
-    private fun drawCloud(canvas: Canvas, cx: Float, cy: Float, scale: Float) {
-        val r = max(45f, width * 0.075f) * scale
-        canvas.drawCircle(cx, cy, r, cloudPaint)
-        canvas.drawCircle(cx + r * 0.9f, cy + r * 0.1f, r * 0.85f, cloudPaint)
-        canvas.drawCircle(cx - r * 0.85f, cy + r * 0.18f, r * 0.8f, cloudPaint)
-        canvas.drawCircle(cx + r * 0.25f, cy - r * 0.28f, r * 0.7f, cloudPaint)
-        canvas.drawCircle(cx - r * 0.25f, cy - r * 0.15f, r * 0.6f, cloudPaint)
     }
 }

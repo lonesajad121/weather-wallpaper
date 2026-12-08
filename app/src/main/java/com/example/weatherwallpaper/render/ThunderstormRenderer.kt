@@ -13,21 +13,14 @@ import kotlin.random.Random
 class ThunderstormRenderer(context: Context) : BaseRenderer(context) {
 
     private val skyPaint = Paint()
-    private val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#7A8595")
-        alpha = 150
-    }
+    private val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val rainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#B8D4E8")
-        alpha = 180
-        strokeWidth = 2f
+        strokeWidth = 2.2f
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
-    private val flashPaint = Paint().apply {
-        color = Color.WHITE
-        alpha = 0
-    }
+    private val flashPaint = Paint().apply { color = Color.WHITE; alpha = 0 }
     private val boltPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         alpha = 220
@@ -44,12 +37,14 @@ class ThunderstormRenderer(context: Context) : BaseRenderer(context) {
     private var dropY = FloatArray(0)
     private var dropSpeed = FloatArray(0)
     private var dropLength = FloatArray(0)
-    private var linePts = FloatArray(0)
+    private var dropAlpha = IntArray(0)
 
     private var cloudCount = 6
     private var cloudOffsets = FloatArray(0)
     private var cloudYs = FloatArray(0)
     private var cloudScales = FloatArray(0)
+    private var cloudRadii = FloatArray(0)
+    private var cloudShaders = Array<Shader?>(0) { null }
 
     private var timeMs = 0L
     private var nextFlashAtMs = 3000L
@@ -76,19 +71,22 @@ class ThunderstormRenderer(context: Context) : BaseRenderer(context) {
         dropY = FloatArray(dropCount)
         dropSpeed = FloatArray(dropCount)
         dropLength = FloatArray(dropCount)
-        linePts = FloatArray(dropCount * 4)
+        dropAlpha = IntArray(dropCount)
 
         for (i in 0 until dropCount) {
             dropX[i] = rnd.nextFloat() * w
             dropY[i] = rnd.nextFloat() * h
-            dropSpeed[i] = 0.60f + rnd.nextFloat() * 0.30f
-            dropLength[i] = 12f + rnd.nextFloat() * 16f
+            dropSpeed[i] = 0.60f + rnd.nextFloat() * 0.35f
+            dropLength[i] = 14f + rnd.nextFloat() * 18f
+            dropAlpha[i] = 100 + rnd.nextInt(120)
         }
 
         cloudCount = scaleParticles(6)
         cloudOffsets = FloatArray(cloudCount)
         cloudYs = FloatArray(cloudCount)
         cloudScales = FloatArray(cloudCount)
+        cloudRadii = FloatArray(cloudCount)
+        cloudShaders = Array(cloudCount) { null }
         val startXs = floatArrayOf(0.05f, 0.22f, 0.42f, 0.60f, 0.78f, 0.93f, 0.12f, 0.52f, 0.86f)
         val ys = floatArrayOf(0.10f, 0.14f, 0.08f, 0.16f, 0.12f, 0.09f, 0.18f, 0.07f, 0.15f)
         val scales = floatArrayOf(1.3f, 1.0f, 1.4f, 0.95f, 1.1f, 1.05f, 1.0f, 1.2f, 0.9f)
@@ -97,6 +95,15 @@ class ThunderstormRenderer(context: Context) : BaseRenderer(context) {
             cloudOffsets[i] = startXs[idx] * w
             cloudYs[i] = ys[idx]
             cloudScales[i] = scales[idx]
+            val r = max(45f, width * 0.085f) * cloudScales[i]
+            cloudRadii[i] = r
+            val cy = cloudYs[i] * h
+            cloudShaders[i] = LinearGradient(
+                0f, cy - r, 0f, cy + r,
+                intArrayOf(Color.argb(200, 140, 150, 165), Color.argb(170, 90, 100, 120)),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
 
         nextFlashAtMs = 2000L + rnd.nextInt(3000).toLong()
@@ -113,8 +120,9 @@ class ThunderstormRenderer(context: Context) : BaseRenderer(context) {
             if (dropY[i] - dropLength[i] > height || dropX[i] > width + 20f) {
                 dropX[i] = rnd.nextFloat() * width
                 dropY[i] = -rnd.nextFloat() * 60f
-                dropSpeed[i] = 0.60f + rnd.nextFloat() * 0.30f
-                dropLength[i] = 12f + rnd.nextFloat() * 16f
+                dropSpeed[i] = 0.60f + rnd.nextFloat() * 0.35f
+                dropLength[i] = 14f + rnd.nextFloat() * 18f
+                dropAlpha[i] = 100 + rnd.nextInt(120)
             }
         }
 
@@ -168,11 +176,7 @@ class ThunderstormRenderer(context: Context) : BaseRenderer(context) {
         if (t < start || t > start + duration) return 0
         val half = duration / 2f
         val local = (t - start).toFloat()
-        val v = if (local <= half) {
-            (local / half) * 200f
-        } else {
-            ((duration - local) / half) * 200f
-        }
+        val v = if (local <= half) (local / half) * 200f else ((duration - local) / half) * 200f
         return v.toInt().coerceIn(0, 200)
     }
 
@@ -181,20 +185,17 @@ class ThunderstormRenderer(context: Context) : BaseRenderer(context) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), skyPaint)
 
         for (i in 0 until cloudCount) {
-            drawCloud(canvas, cloudOffsets[i], cloudYs[i] * height, cloudScales[i])
+            cloudPaint.shader = cloudShaders[i]
+            CloudShape.drawFluffyCloud(canvas, cloudOffsets[i], cloudYs[i] * height, cloudRadii[i], cloudPaint)
         }
 
-        var p = 0
         for (i in 0 until dropCount) {
             val x = dropX[i]
             val y = dropY[i]
             val len = dropLength[i]
-            linePts[p++] = x
-            linePts[p++] = y
-            linePts[p++] = x + len * 0.2f
-            linePts[p++] = y + len
+            rainPaint.alpha = dropAlpha[i]
+            canvas.drawLine(x, y, x + len * 0.2f, y + len, rainPaint)
         }
-        canvas.drawLines(linePts, rainPaint)
 
         val alpha = flashAlpha()
         if (alpha > 0) {
@@ -205,13 +206,5 @@ class ThunderstormRenderer(context: Context) : BaseRenderer(context) {
                 canvas.drawLines(boltPts, 0, boltSegCount * 4, boltPaint)
             }
         }
-    }
-
-    private fun drawCloud(canvas: Canvas, cx: Float, cy: Float, scale: Float) {
-        val r = max(45f, width * 0.08f) * scale
-        canvas.drawCircle(cx, cy, r, cloudPaint)
-        canvas.drawCircle(cx + r * 0.9f, cy + r * 0.1f, r * 0.85f, cloudPaint)
-        canvas.drawCircle(cx - r * 0.85f, cy + r * 0.18f, r * 0.8f, cloudPaint)
-        canvas.drawCircle(cx + r * 0.25f, cy - r * 0.28f, r * 0.7f, cloudPaint)
     }
 }

@@ -22,10 +22,10 @@ class ClearNightRenderer(context: Context) : BaseRenderer(context) {
         color = Color.parseColor("#F4F1D8")
     }
     private val moonGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val moonHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val starPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#8090A8")
-        alpha = 70
+        style = Paint.Style.FILL
     }
 
     private var starCount = 0
@@ -38,6 +38,8 @@ class ClearNightRenderer(context: Context) : BaseRenderer(context) {
     private var cloudYs = FloatArray(0)
     private var cloudScales = FloatArray(0)
     private var cloudOffsets = FloatArray(0)
+    private var cloudRadii = FloatArray(0)
+    private var cloudShaders = Array<Shader?>(0) { null }
 
     private var moonCx = 0f
     private var moonCy = 0f
@@ -83,13 +85,22 @@ class ClearNightRenderer(context: Context) : BaseRenderer(context) {
         moonCx = w * 0.76f
         moonCy = h * 0.2f
         moonGlowPaint.shader = RadialGradient(
-            moonCx, moonCy, moonRadius * 2.8f,
+            moonCx, moonCy, moonRadius * 3.2f,
             intArrayOf(
-                Color.argb(120, 220, 230, 255),
-                Color.argb(30, 180, 200, 255),
+                Color.argb(160, 220, 230, 255),
+                Color.argb(60, 180, 200, 255),
                 Color.argb(0, 180, 200, 255)
             ),
-            floatArrayOf(0.0f, 0.5f, 1.0f),
+            floatArrayOf(0.0f, 0.45f, 1.0f),
+            Shader.TileMode.CLAMP
+        )
+        moonHaloPaint.shader = RadialGradient(
+            moonCx, moonCy, moonRadius * 1.4f,
+            intArrayOf(
+                Color.argb(90, 245, 245, 255),
+                Color.argb(0, 245, 245, 255)
+            ),
+            floatArrayOf(0.0f, 1.0f),
             Shader.TileMode.CLAMP
         )
 
@@ -112,6 +123,8 @@ class ClearNightRenderer(context: Context) : BaseRenderer(context) {
         cloudYs = FloatArray(cloudCount)
         cloudScales = FloatArray(cloudCount)
         cloudOffsets = FloatArray(cloudCount)
+        cloudRadii = FloatArray(cloudCount)
+        cloudShaders = Array(cloudCount) { null }
         val baseYs = floatArrayOf(0.28f, 0.20f, 0.34f)
         val baseScales = floatArrayOf(1.0f, 0.75f, 0.85f)
         val baseXs = floatArrayOf(0.15f, 0.7f, 0.45f)
@@ -120,6 +133,15 @@ class ClearNightRenderer(context: Context) : BaseRenderer(context) {
             cloudYs[i] = baseYs[idx]
             cloudScales[i] = baseScales[idx]
             cloudOffsets[i] = baseXs[idx] * w
+            val r = max(40f, width * 0.075f) * cloudScales[i]
+            cloudRadii[i] = r
+            val cy = cloudYs[i] * h
+            cloudShaders[i] = LinearGradient(
+                0f, cy - r, 0f, cy + r,
+                intArrayOf(Color.argb(90, 140, 155, 180), Color.argb(60, 90, 105, 130)),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
     }
 
@@ -149,11 +171,14 @@ class ClearNightRenderer(context: Context) : BaseRenderer(context) {
             canvas.drawCircle(starX[i] + px, starY[i], starR[i], starPaint)
         }
 
-        canvas.drawCircle(moonCx, moonCy, moonRadius * 2.8f, moonGlowPaint)
+        // Moon glow + halo + core
+        canvas.drawCircle(moonCx, moonCy, moonRadius * 3.2f, moonGlowPaint)
+        canvas.drawCircle(moonCx, moonCy, moonRadius * 1.4f, moonHaloPaint)
         canvas.drawCircle(moonCx, moonCy, moonRadius, moonPaint)
 
         for (i in 0 until cloudCount) {
-            drawCloud(canvas, cloudOffsets[i], cloudYs[i] * height, cloudScales[i])
+            cloudPaint.shader = cloudShaders[i]
+            CloudShape.drawFluffyCloud(canvas, cloudOffsets[i], cloudYs[i] * height, cloudRadii[i], cloudPaint)
         }
     }
 
@@ -164,13 +189,5 @@ class ClearNightRenderer(context: Context) : BaseRenderer(context) {
             // Ignore.
         }
         sensorManager = null
-    }
-
-    private fun drawCloud(canvas: Canvas, cx: Float, cy: Float, scale: Float) {
-        val r = max(40f, width * 0.07f) * scale
-        canvas.drawCircle(cx, cy, r, cloudPaint)
-        canvas.drawCircle(cx + r * 0.8f, cy + r * 0.15f, r * 0.85f, cloudPaint)
-        canvas.drawCircle(cx - r * 0.8f, cy + r * 0.2f, r * 0.75f, cloudPaint)
-        canvas.drawCircle(cx + r * 0.2f, cy - r * 0.25f, r * 0.65f, cloudPaint)
     }
 }

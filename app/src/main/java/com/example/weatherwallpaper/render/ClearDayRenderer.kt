@@ -12,19 +12,21 @@ import kotlin.math.max
 class ClearDayRenderer(context: Context) : BaseRenderer(context) {
 
     private val skyPaint = Paint()
-    private val sunPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#FFF4A8")
+    private val sunCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#FFF7B2")
     }
     private val sunGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val sunHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        alpha = 180
+        style = Paint.Style.FILL
     }
 
     private var cloudCount = 3
     private var cloudYs = FloatArray(0)
     private var cloudScales = FloatArray(0)
     private var cloudOffsets = FloatArray(0)
+    private var cloudRadii = FloatArray(0)
+    private var cloudShaders = Array<Shader?>(0) { null }
 
     private var sunCx = 0f
     private var sunCy = 0f
@@ -47,13 +49,23 @@ class ClearDayRenderer(context: Context) : BaseRenderer(context) {
         sunCy = h * 0.18f
 
         sunGlowPaint.shader = RadialGradient(
-            sunCx, sunCy, sunRadius * 2.6f,
+            sunCx, sunCy, sunRadius * 3.6f,
             intArrayOf(
-                Color.argb(220, 255, 245, 180),
-                Color.argb(80, 255, 235, 140),
-                Color.argb(0, 255, 235, 140)
+                Color.argb(255, 255, 250, 210),
+                Color.argb(180, 255, 235, 140),
+                Color.argb(70, 255, 210, 90),
+                Color.argb(0, 255, 200, 80)
             ),
-            floatArrayOf(0.0f, 0.45f, 1.0f),
+            floatArrayOf(0.0f, 0.25f, 0.55f, 1.0f),
+            Shader.TileMode.CLAMP
+        )
+        sunHaloPaint.shader = RadialGradient(
+            sunCx, sunCy, sunRadius * 1.5f,
+            intArrayOf(
+                Color.argb(220, 255, 255, 240),
+                Color.argb(0, 255, 255, 240)
+            ),
+            floatArrayOf(0.0f, 1.0f),
             Shader.TileMode.CLAMP
         )
 
@@ -61,6 +73,8 @@ class ClearDayRenderer(context: Context) : BaseRenderer(context) {
         cloudYs = FloatArray(cloudCount)
         cloudScales = FloatArray(cloudCount)
         cloudOffsets = FloatArray(cloudCount)
+        cloudRadii = FloatArray(cloudCount)
+        cloudShaders = Array(cloudCount) { null }
         val baseYs = floatArrayOf(0.22f, 0.30f, 0.18f, 0.26f, 0.14f)
         val baseScales = floatArrayOf(1.0f, 0.8f, 0.7f, 0.9f, 0.75f)
         val baseXs = floatArrayOf(0.10f, 0.55f, 0.82f, 0.35f, 0.68f)
@@ -69,6 +83,15 @@ class ClearDayRenderer(context: Context) : BaseRenderer(context) {
             cloudYs[i] = baseYs[idx]
             cloudScales[i] = baseScales[idx]
             cloudOffsets[i] = baseXs[idx] * w + (i / baseYs.size) * w * 0.12f
+            val r = max(40f, width * 0.075f) * cloudScales[i]
+            cloudRadii[i] = r
+            val cy = cloudYs[i] * h
+            cloudShaders[i] = LinearGradient(
+                0f, cy - r, 0f, cy + r,
+                intArrayOf(Color.argb(235, 255, 255, 255), Color.argb(210, 225, 235, 245)),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
     }
 
@@ -88,19 +111,14 @@ class ClearDayRenderer(context: Context) : BaseRenderer(context) {
         if (width <= 0 || height <= 0) return
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), skyPaint)
 
-        canvas.drawCircle(sunCx, sunCy, sunRadius * 2.6f, sunGlowPaint)
-        canvas.drawCircle(sunCx, sunCy, sunRadius, sunPaint)
+        // Sun glow layers
+        canvas.drawCircle(sunCx, sunCy, sunRadius * 3.6f, sunGlowPaint)
+        canvas.drawCircle(sunCx, sunCy, sunRadius * 1.5f, sunHaloPaint)
+        canvas.drawCircle(sunCx, sunCy, sunRadius, sunCorePaint)
 
         for (i in 0 until cloudCount) {
-            drawCloud(canvas, cloudOffsets[i], cloudYs[i] * height, cloudScales[i])
+            cloudPaint.shader = cloudShaders[i]
+            CloudShape.drawFluffyCloud(canvas, cloudOffsets[i], cloudYs[i] * height, cloudRadii[i], cloudPaint)
         }
-    }
-
-    private fun drawCloud(canvas: Canvas, cx: Float, cy: Float, scale: Float) {
-        val r = max(40f, width * 0.07f) * scale
-        canvas.drawCircle(cx, cy, r, cloudPaint)
-        canvas.drawCircle(cx + r * 0.8f, cy + r * 0.15f, r * 0.85f, cloudPaint)
-        canvas.drawCircle(cx - r * 0.8f, cy + r * 0.2f, r * 0.75f, cloudPaint)
-        canvas.drawCircle(cx + r * 0.2f, cy - r * 0.25f, r * 0.65f, cloudPaint)
     }
 }
