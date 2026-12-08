@@ -1,0 +1,12 @@
+antigem/
+himalayan-live/
+*/build/
+build/
+.gradle/
+local.properties
+*.apk
+*.iml
+.idea/
+.DS_Store
+*.log
+*.zip
