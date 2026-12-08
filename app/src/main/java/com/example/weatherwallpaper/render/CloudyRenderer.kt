@@ -67,7 +67,7 @@ class CloudyRenderer(private val isDay: Boolean, context: Context) : BaseRendere
     override fun update(deltaMs: Long) {
         if (width <= 0) return
         for (i in 0 until cloudCount) {
-            cloudOffsets[i] += cloudSpeeds[i] * deltaMs
+            cloudOffsets[i] += cloudSpeeds[i] * deltaMs.toFloat()
             val limit = width + 260f * cloudScales[i]
             if (cloudOffsets[i] > limit) {
                 cloudOffsets[i] = -260f * cloudScales[i]

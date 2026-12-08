@@ -70,7 +70,7 @@ class FogRenderer(private val isDay: Boolean, context: Context) : BaseRenderer(c
     override fun update(deltaMs: Long) {
         if (width <= 0) return
         for (i in 0 until bandCount) {
-            bandOffsets[i] += bandSpeeds[i] * deltaMs
+            bandOffsets[i] += bandSpeeds[i] * deltaMs.toFloat()
             val limit = width * 0.25f
             if (bandOffsets[i] > limit) bandOffsets[i] = -limit
             if (bandOffsets[i] < -limit) bandOffsets[i] = limit

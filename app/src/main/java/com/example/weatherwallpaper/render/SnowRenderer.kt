@@ -63,8 +63,8 @@ class SnowRenderer(private val isDay: Boolean, context: Context) : BaseRenderer(
         timeMs += deltaMs
         val t = timeMs / 1000f
         for (i in 0 until flakeCount) {
-            flakeY[i] += flakeSpeed[i] * deltaMs
-            flakeX[i] += sin(t * 0.8f + flakePhase[i]) * (flakeSwayAmp[i] * deltaMs / 1000f)
+            flakeY[i] += flakeSpeed[i] * deltaMs.toFloat()
+            flakeX[i] += sin(t * 0.8f + flakePhase[i]) * (flakeSwayAmp[i] * deltaMs.toFloat() / 1000f)
 
             if (flakeY[i] - flakeR[i] > height) {
                 flakeY[i] = -flakeR[i] - rnd.nextFloat() * 20f

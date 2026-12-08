@@ -115,8 +115,8 @@ class ThunderstormRenderer(context: Context) : BaseRenderer(context) {
         timeMs += deltaMs
 
         for (i in 0 until dropCount) {
-            dropY[i] += dropSpeed[i] * deltaMs
-            dropX[i] += 0.10f * deltaMs
+            dropY[i] += dropSpeed[i] * deltaMs.toFloat()
+            dropX[i] += 0.10f * deltaMs.toFloat()
             if (dropY[i] - dropLength[i] > height || dropX[i] > width + 20f) {
                 dropX[i] = rnd.nextFloat() * width
                 dropY[i] = -rnd.nextFloat() * 60f
@@ -126,7 +126,7 @@ class ThunderstormRenderer(context: Context) : BaseRenderer(context) {
             }
         }
 
-        val drift = 0.01f * deltaMs
+        val drift = 0.01f * deltaMs.toFloat()
         for (i in 0 until cloudCount) {
             cloudOffsets[i] += drift
             val limit = width + 260f * cloudScales[i]

@@ -121,8 +121,8 @@ class RainRenderer(private val isDay: Boolean, context: Context) : BaseRenderer(
     override fun update(deltaMs: Long) {
         if (width <= 0 || height <= 0) return
         for (i in 0 until dropCount) {
-            dropY[i] += dropSpeed[i] * deltaMs
-            dropX[i] += 0.10f * deltaMs
+            dropY[i] += dropSpeed[i] * deltaMs.toFloat()
+            dropX[i] += 0.10f * deltaMs.toFloat()
             if (dropY[i] - dropLength[i] > height || dropX[i] > width + 20f) {
                 // spawn a splash near bottom impact
                 val si = i % splashCount
@@ -140,14 +140,14 @@ class RainRenderer(private val isDay: Boolean, context: Context) : BaseRenderer(
 
         for (i in 0 until splashCount) {
             if (splashLife[i] > 0f) {
-                splashLife[i] -= deltaMs
+                splashLife[i] -= deltaMs.toFloat()
                 if (splashLife[i] < 0f) splashLife[i] = 0f
             } else if (rnd.nextFloat() < 0.01f) {
                 spawnSplash(i)
             }
         }
 
-        val drift = 0.01f * deltaMs
+        val drift = 0.01f * deltaMs.toFloat()
         for (i in 0 until cloudCount) {
             cloudOffsets[i] += drift
             val limit = width + 240f * cloudScales[i]

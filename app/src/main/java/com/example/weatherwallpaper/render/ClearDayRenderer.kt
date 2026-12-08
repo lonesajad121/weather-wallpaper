@@ -97,7 +97,7 @@ class ClearDayRenderer(context: Context) : BaseRenderer(context) {
 
     override fun update(deltaMs: Long) {
         if (width <= 0) return
-        val drift = 0.02f * deltaMs
+        val drift = 0.02f * deltaMs.toFloat()
         for (i in 0 until cloudCount) {
             cloudOffsets[i] += drift
             val maxX = width + 200f * cloudScales[i]

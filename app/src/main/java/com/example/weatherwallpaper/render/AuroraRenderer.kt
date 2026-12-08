@@ -121,8 +121,8 @@ class AuroraRenderer(context: Context) : BaseRenderer(context) {
         timeMs += deltaMs
         if (width <= 0) return
         val t = timeMs / 1000f
-        band1X += 0.01f * deltaMs + sin(t * 0.4f) * 0.05f
-        band2X -= 0.008f * deltaMs + sin(t * 0.35f + 1f) * 0.04f
+        band1X += 0.01f * deltaMs.toFloat() + sin(t * 0.4f) * 0.05f
+        band2X -= 0.008f * deltaMs.toFloat() + sin(t * 0.35f + 1f) * 0.04f
 
         val maxX = width + band1W
         if (band1X > maxX) band1X = -band1W

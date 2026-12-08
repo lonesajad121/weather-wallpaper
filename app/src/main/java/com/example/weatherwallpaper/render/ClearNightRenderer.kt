@@ -148,7 +148,7 @@ class ClearNightRenderer(context: Context) : BaseRenderer(context) {
     override fun update(deltaMs: Long) {
         timeMs += deltaMs
         if (width <= 0) return
-        val drift = 0.008f * deltaMs
+        val drift = 0.008f * deltaMs.toFloat()
         for (i in 0 until cloudCount) {
             cloudOffsets[i] += drift
             val maxX = width + 220f * cloudScales[i]
